@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 顺风飘逸的气流丝带（左下向右上方舒展） -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#C8FFFFFF"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M21,76 C29,76 34,69 40,64 C44,61 47,59 50,58" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#80FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M25,65 C32,64 36,59 42,56" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#66E4F4FF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M31,80 C38,79 44,75 49,70" />
+
+    <!-- 随风漂浮的星尘小光点 -->
+    <path
+        android:fillColor="#D8FFFFFF"
+        android:pathData="M26,71 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0" />
+    <path
+        android:fillColor="#AAFFFFFF"
+        android:pathData="M37,75 m-1.3,0 a1.3,1.3 0 1,0 2.6,0 a1.3,1.3 0 1,0 -2.6,0" />
+    <path
+        android:fillColor="#C0FFFFFF"
+        android:pathData="M78,56 m-1.5,0 a1.5,1.5 0 1,0 3.0,0 a1.5,1.5 0 1,0 -3.0,0" />
+
+    <!-- 纸飞机悬空柔和投影 -->
+    <path
+        android:fillColor="#26103C82"
+        android:pathData="M81,33 L32,50 L49,58 L52,70 L59,63 L66,77 Z" />
+
+    <!-- 纸飞机左上方主翼（纯白通透） -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M81,28 L29,46 L48,54 Z" />
+
+    <!-- 纸飞机右侧主翼（柔白微蓝） -->
+    <path
+        android:fillColor="#FFF0F8FF"
+        android:pathData="M81,28 L55,58 L65,75 Z" />
+
+    <!-- 纸飞机机身中脊阴影折面（浅冰蓝） -->
+    <path
+        android:fillColor="#FFB7DDFF"
+        android:pathData="M81,28 L48,54 L51,68 L55,58 Z" />
+
+    <!-- 纸飞机底部立体内折角（晴空蓝阴影） -->
+    <path
+        android:fillColor="#FF7BBDFB"
+        android:pathData="M51,68 L59,61 L55,58 Z" />
+</vector>
