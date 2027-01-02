@@ -22,5 +22,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Unit Tests & Assemble Debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+      - name: Run Unit Tests & Assemble R8 Release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon

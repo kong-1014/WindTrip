@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.windtrip.app.data.TripRepository
 import com.windtrip.app.model.AppSettings
 import com.windtrip.app.model.PackingCategory
+import com.windtrip.app.model.PreferredMapApp
 import com.windtrip.app.model.TransportMode
 import com.windtrip.app.model.Trip
 import com.windtrip.app.model.TripStop
@@ -42,6 +43,12 @@ class WindTripViewModel(application: Application) : AndroidViewModel(application
   fun setAmapWebKey(key: String) {
     viewModelScope.launch {
       repository.setAmapWebKey(key)
+    }
+  }
+
+  fun setPreferredMapApp(app: PreferredMapApp) {
+    viewModelScope.launch {
+      repository.setPreferredMapApp(app)
     }
   }
 
@@ -129,9 +136,17 @@ class WindTripViewModel(application: Application) : AndroidViewModel(application
     reflection: String,
     highlights: String,
     rating: Int,
+    photoPaths: List<String>? = null,
   ) {
     viewModelScope.launch {
-      repository.updateTripReflection(tripId, reflectionTitle, reflection, highlights, rating)
+      repository.updateTripReflection(
+        tripId = tripId,
+        reflectionTitle = reflectionTitle,
+        reflection = reflection,
+        highlights = highlights,
+        rating = rating,
+        photoPaths = photoPaths,
+      )
     }
   }
 
@@ -165,9 +180,43 @@ class WindTripViewModel(application: Application) : AndroidViewModel(application
     }
   }
 
-  fun deleteStop(tripId: String, dayId: String, stopId: String) {
+  fun deleteStopWithUndo(
+    tripId: String,
+    dayId: String,
+    stopId: String,
+    onDeleted: (TripStop, Int) -> Unit,
+  ) {
     viewModelScope.launch {
-      repository.deleteStop(tripId, dayId, stopId)
+      val removed = repository.deleteStop(tripId, dayId, stopId)
+      if (removed != null) {
+        onDeleted(removed.first, removed.second)
+      }
+    }
+  }
+
+  fun restoreStopAt(tripId: String, dayId: String, stop: TripStop, index: Int) {
+    viewModelScope.launch {
+      repository.restoreStopAt(tripId, dayId, stop, index)
+    }
+  }
+
+  fun moveStopToDay(
+    tripId: String,
+    fromDayId: String,
+    toDayId: String,
+    stopId: String,
+    onMoved: () -> Unit = {},
+  ) {
+    viewModelScope.launch {
+      if (repository.moveStopToDay(tripId, fromDayId, toDayId, stopId)) {
+        onMoved()
+      }
+    }
+  }
+
+  fun sortDayStopsByTime(tripId: String, dayId: String) {
+    viewModelScope.launch {
+      repository.sortDayStopsByTime(tripId, dayId)
     }
   }
 

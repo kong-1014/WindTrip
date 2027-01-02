@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import com.windtrip.app.data.AiItineraryParser
 import com.windtrip.app.data.TripShareHelper
 import com.windtrip.app.model.PackingCategory
+import com.windtrip.app.model.PreferredMapApp
 import com.windtrip.app.model.Trip
 import com.windtrip.app.ui.theme.AppThemeMode
 import com.windtrip.app.ui.theme.WindColors
@@ -83,8 +84,10 @@ import com.windtrip.app.ui.theme.WindColors
 @Composable
 fun ThemePickerSheet(
   currentTheme: AppThemeMode,
+  preferredMapApp: PreferredMapApp,
   amapWebKey: String,
   onSelectTheme: (AppThemeMode) -> Unit,
+  onSelectPreferredMap: (PreferredMapApp) -> Unit,
   onOpenAmapSettings: () -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -206,6 +209,48 @@ fun ThemePickerSheet(
             }
           }
         }
+      }
+
+      HorizontalDivider(color = tokens.border)
+
+      // 默认导航地图设置（一键直达，长按切换）
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("默认导航地图（轻点直达，长按切换）", style = MaterialTheme.typography.titleSmall, color = tokens.textPrimary)
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          PreferredMapApp.entries.forEach { option ->
+            val selected = option == preferredMapApp
+            Surface(
+              onClick = { onSelectPreferredMap(option) },
+              shape = RoundedCornerShape(14.dp),
+              color = if (selected) tokens.primary else tokens.surfaceSoft,
+              border = if (selected) null else BorderStroke(1.dp, tokens.border),
+              modifier = Modifier.weight(1f),
+            ) {
+              Box(
+                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = option.label,
+                  style = MaterialTheme.typography.labelLarge,
+                  color = if (selected) {
+                    if (tokens.isDark) Color(0xFF071B33) else Color.White
+                  } else {
+                    tokens.textSecondary
+                  },
+                )
+              }
+            }
+          }
+        }
+        Text(
+          text = preferredMapApp.subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = tokens.textSecondary,
+        )
       }
 
       HorizontalDivider(color = tokens.border)

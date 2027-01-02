@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.windtrip.app.ui.components.AmapKeySettingsSheet
+import com.windtrip.app.ui.components.ProvideWindAnimationClock
 import com.windtrip.app.ui.components.ThemePickerSheet
 import com.windtrip.app.ui.components.WindDynamicBackground
 import com.windtrip.app.ui.screens.TripDetailScreen
@@ -49,92 +50,109 @@ fun WindTripApp(
   }
 
   WindTripTheme(themeMode = settings.themeMode) {
-    Box(modifier = Modifier.fillMaxSize()) {
-      // 全屏动态主题背景层（星夜流星 / 晴空微风 / 樱吹雪 / 洱海晚霞 / 森屿晨雾）
-      WindDynamicBackground(themeMode = settings.themeMode)
+    ProvideWindAnimationClock {
+      Box(modifier = Modifier.fillMaxSize()) {
+        // 全屏 120Hz 单时钟动态主题背景层
+        WindDynamicBackground(themeMode = settings.themeMode)
 
-      AnimatedContent(
-        targetState = activeTrip,
-        transitionSpec = {
-          if (targetState != null && initialState == null) {
-            (slideInHorizontally { it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 6 } + fadeOut())
-          } else if (targetState == null && initialState != null) {
-            (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { it / 6 } + fadeOut())
+        AnimatedContent(
+          targetState = activeTrip,
+          transitionSpec = {
+            if (targetState != null && initialState == null) {
+              (slideInHorizontally { it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 6 } + fadeOut())
+            } else if (targetState == null && initialState != null) {
+              (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { it / 6 } + fadeOut())
+            } else {
+              fadeIn() togetherWith fadeOut()
+            }
+          },
+          contentKey = { it?.id },
+          label = "wind_trip_nav",
+        ) { trip ->
+          if (trip == null) {
+            TripListScreen(
+              trips = trips,
+              currentTheme = settings.themeMode,
+              onOpenTrip = viewModel::openTrip,
+              onOpenThemePicker = { showThemePicker = true },
+              onCreateTrip = { title, destination, startDateIso, dayCount, note, coverStyle ->
+                viewModel.createTrip(title, destination, startDateIso, dayCount, note, coverStyle)
+              },
+              onImportTrip = { imported -> viewModel.importTrip(imported) },
+              onUpdateTrip = { tripId, title, destination, startDateIso, note, coverStyle ->
+                viewModel.updateTripMeta(tripId, title, destination, startDateIso, note, coverStyle)
+              },
+              onDeleteTrip = viewModel::deleteTrip,
+              onSetTripCompleted = viewModel::setTripCompleted,
+              onUpdateReflection = { tripId, rTitle, rBody, rHighlights, rRating, photos ->
+                viewModel.updateTripReflection(tripId, rTitle, rBody, rHighlights, rRating, photos)
+              },
+            )
           } else {
-            fadeIn() togetherWith fadeOut()
+            TripDetailScreen(
+              trip = trip,
+              selectedDayIndex = selectedDayIndex,
+              amapWebKey = settings.amapWebKey,
+              preferredMapApp = settings.preferredMapApp,
+              onSelectPreferredMap = viewModel::setPreferredMapApp,
+              onBack = viewModel::closeTrip,
+              onOpenThemePicker = { showThemePicker = true },
+              onOpenAmapSettings = { showAmapKeySheet = true },
+              onSelectDay = viewModel::selectDay,
+              onAddDay = { viewModel.addDay(trip.id) },
+              onDeleteDay = { dayId -> viewModel.deleteDay(trip.id, dayId) },
+              onUpdateDayTitle = { dayId, title -> viewModel.updateDayTitle(trip.id, dayId, title) },
+              onUpdateTripMeta = { title, destination, startDateIso, note, coverStyle ->
+                viewModel.updateTripMeta(trip.id, title, destination, startDateIso, note, coverStyle)
+              },
+              onSetTripCompleted = { completed -> viewModel.setTripCompleted(trip.id, completed) },
+              onUpdateReflection = { rTitle, rBody, rHighlights, rRating, photos ->
+                viewModel.updateTripReflection(trip.id, rTitle, rBody, rHighlights, rRating, photos)
+              },
+              onUpsertStop = { dayId, stop -> viewModel.upsertStop(trip.id, dayId, stop) },
+              onDeleteStopWithUndo = { dayId, stopId, onDeleted ->
+                viewModel.deleteStopWithUndo(trip.id, dayId, stopId, onDeleted)
+              },
+              onRestoreStopAt = { dayId, stop, idx ->
+                viewModel.restoreStopAt(trip.id, dayId, stop, idx)
+              },
+              onMoveStopToDay = { fromDayId, toDayId, stopId, onMoved ->
+                viewModel.moveStopToDay(trip.id, fromDayId, toDayId, stopId, onMoved)
+              },
+              onSortDayStopsByTime = { dayId -> viewModel.sortDayStopsByTime(trip.id, dayId) },
+              onToggleStopVisited = { dayId, stopId -> viewModel.toggleStopVisited(trip.id, dayId, stopId) },
+              onMoveStop = { dayId, stopId, moveUp -> viewModel.moveStop(trip.id, dayId, stopId, moveUp) },
+              onUpdateStopTransport = { dayId, stopId, mode, duration ->
+                viewModel.updateStopTransport(trip.id, dayId, stopId, mode, duration)
+              },
+              onAddPackingItem = { name, cat -> viewModel.addPackingItem(trip.id, name, cat) },
+              onTogglePackingItem = { itemId -> viewModel.togglePackingItem(trip.id, itemId) },
+              onDeletePackingItem = { itemId -> viewModel.deletePackingItem(trip.id, itemId) },
+              onApplyPackingPreset = { preset -> viewModel.appendPackingPreset(trip.id, preset) },
+            )
           }
-        },
-        contentKey = { it?.id },
-        label = "wind_trip_nav",
-      ) { trip ->
-        if (trip == null) {
-          TripListScreen(
-            trips = trips,
-            currentTheme = settings.themeMode,
-            onOpenTrip = viewModel::openTrip,
-            onOpenThemePicker = { showThemePicker = true },
-            onCreateTrip = { title, destination, startDateIso, dayCount, note, coverStyle ->
-              viewModel.createTrip(title, destination, startDateIso, dayCount, note, coverStyle)
-            },
-            onImportTrip = { imported -> viewModel.importTrip(imported) },
-            onUpdateTrip = { tripId, title, destination, startDateIso, note, coverStyle ->
-              viewModel.updateTripMeta(tripId, title, destination, startDateIso, note, coverStyle)
-            },
-            onDeleteTrip = viewModel::deleteTrip,
-            onSetTripCompleted = viewModel::setTripCompleted,
-            onUpdateReflection = viewModel::updateTripReflection,
-          )
-        } else {
-          TripDetailScreen(
-            trip = trip,
-            selectedDayIndex = selectedDayIndex,
-            amapWebKey = settings.amapWebKey,
-            onBack = viewModel::closeTrip,
-            onOpenThemePicker = { showThemePicker = true },
-            onOpenAmapSettings = { showAmapKeySheet = true },
-            onSelectDay = viewModel::selectDay,
-            onAddDay = { viewModel.addDay(trip.id) },
-            onDeleteDay = { dayId -> viewModel.deleteDay(trip.id, dayId) },
-            onUpdateDayTitle = { dayId, title -> viewModel.updateDayTitle(trip.id, dayId, title) },
-            onUpdateTripMeta = { title, destination, startDateIso, note, coverStyle ->
-              viewModel.updateTripMeta(trip.id, title, destination, startDateIso, note, coverStyle)
-            },
-            onSetTripCompleted = { completed -> viewModel.setTripCompleted(trip.id, completed) },
-            onUpdateReflection = { rTitle, rBody, rHighlights, rRating ->
-              viewModel.updateTripReflection(trip.id, rTitle, rBody, rHighlights, rRating)
-            },
-            onUpsertStop = { dayId, stop -> viewModel.upsertStop(trip.id, dayId, stop) },
-            onDeleteStop = { dayId, stopId -> viewModel.deleteStop(trip.id, dayId, stopId) },
-            onToggleStopVisited = { dayId, stopId -> viewModel.toggleStopVisited(trip.id, dayId, stopId) },
-            onMoveStop = { dayId, stopId, moveUp -> viewModel.moveStop(trip.id, dayId, stopId, moveUp) },
-            onUpdateStopTransport = { dayId, stopId, mode, duration ->
-              viewModel.updateStopTransport(trip.id, dayId, stopId, mode, duration)
-            },
-            onAddPackingItem = { name, cat -> viewModel.addPackingItem(trip.id, name, cat) },
-            onTogglePackingItem = { itemId -> viewModel.togglePackingItem(trip.id, itemId) },
-            onDeletePackingItem = { itemId -> viewModel.deletePackingItem(trip.id, itemId) },
-            onApplyPackingPreset = { preset -> viewModel.appendPackingPreset(trip.id, preset) },
-          )
         }
       }
-    }
 
-    if (showThemePicker) {
-      ThemePickerSheet(
-        currentTheme = settings.themeMode,
-        amapWebKey = settings.amapWebKey,
-        onSelectTheme = viewModel::setThemeMode,
-        onOpenAmapSettings = { showAmapKeySheet = true },
-        onDismiss = { showThemePicker = false },
-      )
-    }
+      if (showThemePicker) {
+        ThemePickerSheet(
+          currentTheme = settings.themeMode,
+          preferredMapApp = settings.preferredMapApp,
+          amapWebKey = settings.amapWebKey,
+          onSelectTheme = viewModel::setThemeMode,
+          onSelectPreferredMap = viewModel::setPreferredMapApp,
+          onOpenAmapSettings = { showAmapKeySheet = true },
+          onDismiss = { showThemePicker = false },
+        )
+      }
 
-    if (showAmapKeySheet) {
-      AmapKeySettingsSheet(
-        currentKey = settings.amapWebKey,
-        onSaveKey = viewModel::setAmapWebKey,
-        onDismiss = { showAmapKeySheet = false },
-      )
+      if (showAmapKeySheet) {
+        AmapKeySettingsSheet(
+          currentKey = settings.amapWebKey,
+          onSaveKey = viewModel::setAmapWebKey,
+          onDismiss = { showAmapKeySheet = false },
+        )
+      }
     }
   }
 }

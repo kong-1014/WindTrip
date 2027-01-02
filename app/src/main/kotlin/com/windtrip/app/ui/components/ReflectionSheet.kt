@@ -1,26 +1,38 @@
 package com.windtrip.app.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,24 +46,36 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.windtrip.app.data.PhotoStorageHelper
 import com.windtrip.app.model.Trip
 import com.windtrip.app.ui.theme.WindColors
+import kotlinx.coroutines.launch
 
 /**
- * 旅游心得与感悟手账编辑弹窗（用于已完成的历史旅程）
+ * 旅游心得、感悟与相册记忆墙手账编辑弹窗
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TripReflectionSheet(
   trip: Trip,
   onDismiss: () -> Unit,
-  onSave: (reflectionTitle: String, reflection: String, highlights: String, rating: Int) -> Unit,
+  onSave: (
+    reflectionTitle: String,
+    reflection: String,
+    highlights: String,
+    rating: Int,
+    photoPaths: List<String>,
+  ) -> Unit,
 ) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val tokens = WindColors
 
@@ -59,6 +83,26 @@ fun TripReflectionSheet(
   var reflectionTitle by remember { mutableStateOf(trip.reflectionTitle) }
   var highlights by remember { mutableStateOf(trip.highlights) }
   var reflection by remember { mutableStateOf(trip.reflection) }
+  var photoPaths by remember { mutableStateOf(trip.photoPaths) }
+  var isImportingPhotos by remember { mutableStateOf(false) }
+  var previewPhoto by remember { mutableStateOf<String?>(null) }
+
+  val maxPhotos = 6
+  val photoPickerLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = maxPhotos),
+  ) { uris ->
+    if (uris.isNotEmpty()) {
+      isImportingPhotos = true
+      scope.launch {
+        val remain = (maxPhotos - photoPaths.size).coerceAtLeast(0)
+        if (remain > 0) {
+          val imported = PhotoStorageHelper.importFromUris(context, uris.take(remain))
+          photoPaths = photoPaths + imported
+        }
+        isImportingPhotos = false
+      }
+    }
+  }
 
   ModalBottomSheet(
     onDismissRequest = onDismiss,
@@ -89,9 +133,9 @@ fun TripReflectionSheet(
           }
         }
         Column {
-          Text("旅途心得与感悟", style = MaterialTheme.typography.headlineSmall, color = tokens.textPrimary)
+          Text("旅途心得与记忆墙", style = MaterialTheme.typography.headlineSmall, color = tokens.textPrimary)
           Text(
-            text = "为「${trip.title}」留下属于此刻的回忆",
+            text = "为「${trip.title}」珍藏文字感悟与最喜欢的风景照片",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textSecondary,
           )
@@ -123,6 +167,84 @@ fun TripReflectionSheet(
                   .size(28.dp)
                   .clickable { rating = star },
               )
+            }
+          }
+        }
+      }
+
+      // 相册记忆墙（零敏感权限，系统相册选择器挑最多 6 张）
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = "旅途照片记忆墙（${photoPaths.size}/$maxPhotos）",
+            style = MaterialTheme.typography.labelLarge,
+            color = tokens.textPrimary,
+          )
+          if (isImportingPhotos) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = tokens.primary)
+          }
+        }
+
+        LazyRow(
+          contentPadding = PaddingValues(vertical = 2.dp),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          if (photoPaths.size < maxPhotos) {
+            item(key = "add_photo_btn") {
+              Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = tokens.primarySoft,
+                border = BorderStroke(1.dp, tokens.primary.copy(alpha = 0.35f)),
+                modifier = Modifier
+                  .size(86.dp)
+                  .windBounceClickable {
+                    photoPickerLauncher.launch(
+                      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                  },
+              ) {
+                Column(
+                  modifier = Modifier.fillMaxSize(),
+                  verticalArrangement = Arrangement.Center,
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                  Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = "添加照片", tint = tokens.primary, modifier = Modifier.size(26.dp))
+                  Spacer(modifier = Modifier.height(4.dp))
+                  Text("挑照片", style = MaterialTheme.typography.labelSmall, color = tokens.primaryDark)
+                }
+              }
+            }
+          }
+
+          items(photoPaths, key = { it }) { fileName ->
+            Box(modifier = Modifier.size(86.dp)) {
+              PhotoMemoryThumbnail(
+                fileName = fileName,
+                cornerRadius = 16.dp,
+                reqWidth = 260,
+                onClick = { previewPhoto = fileName },
+                modifier = Modifier.fillMaxSize(),
+              )
+              Surface(
+                onClick = {
+                  photoPaths = photoPaths.filterNot { it == fileName }
+                  PhotoStorageHelper.deletePhotoFile(context, fileName)
+                },
+                shape = CircleShape,
+                color = Color(0xAA000000),
+                modifier = Modifier
+                  .align(Alignment.TopEnd)
+                  .padding(4.dp)
+                  .size(22.dp),
+              ) {
+                Box(contentAlignment = Alignment.Center) {
+                  Icon(Icons.Rounded.Close, contentDescription = "移除照片", tint = Color.White, modifier = Modifier.size(13.dp))
+                }
+              }
             }
           }
         }
@@ -166,7 +288,7 @@ fun TripReflectionSheet(
 
       Button(
         onClick = {
-          onSave(reflectionTitle, reflection, highlights, rating)
+          onSave(reflectionTitle, reflection, highlights, rating, photoPaths)
           onDismiss()
         },
         shape = RoundedCornerShape(16.dp),
@@ -175,8 +297,12 @@ fun TripReflectionSheet(
           .fillMaxWidth()
           .height(50.dp),
       ) {
-        Text("保存旅途感悟", style = MaterialTheme.typography.titleSmall)
+        Text("保存旅途感悟与照片", style = MaterialTheme.typography.titleSmall)
       }
     }
+  }
+
+  previewPhoto?.let { file ->
+    PhotoLightboxDialog(fileName = file, onDismiss = { previewPhoto = null })
   }
 }

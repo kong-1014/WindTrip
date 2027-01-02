@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import com.windtrip.app.model.PreferredMapApp
 import com.windtrip.app.model.TransportMode
 import com.windtrip.app.model.TripStop
 import java.net.URLEncoder
@@ -190,6 +191,31 @@ object MapNavigationHelper {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText("旅行地点", text))
     Toast.makeText(context, "已复制：$text", Toast.LENGTH_SHORT).show()
+  }
+
+  /**
+   * 按用户的「默认导航地图」偏好执行智能跳转：
+   * 若已设高德或百度为默认，轻点 1 秒直达导航；否则回调弹出完整地图选择面板。
+   */
+  fun navigateWithPreference(
+    context: Context,
+    stop: TripStop,
+    tripDestination: String,
+    preferred: PreferredMapApp,
+    onOpenChooser: () -> Unit,
+  ) {
+    val query = buildDestinationQuery(stop, tripDestination)
+    when (preferred) {
+      PreferredMapApp.AMAP -> {
+        Toast.makeText(context, "正在用高德地图导航（长按可切换地图）", Toast.LENGTH_SHORT).show()
+        openAmapRoute(context, query, stop.transportMode, stop.latitude, stop.longitude)
+      }
+      PreferredMapApp.BAIDU -> {
+        Toast.makeText(context, "正在用百度地图导航（长按可切换地图）", Toast.LENGTH_SHORT).show()
+        openBaiduRoute(context, query, stop.transportMode, stop.latitude, stop.longitude)
+      }
+      PreferredMapApp.ASK -> onOpenChooser()
+    }
   }
 
   private fun launchUri(context: Context, uriString: String, targetPackage: String? = null): Boolean {

@@ -5,6 +5,7 @@ import com.windtrip.app.model.AppSettings
 import com.windtrip.app.model.DateUtils
 import com.windtrip.app.model.PackingCategory
 import com.windtrip.app.model.PackingItem
+import com.windtrip.app.model.PreferredMapApp
 import com.windtrip.app.model.StopCategory
 import com.windtrip.app.model.TransportMode
 import com.windtrip.app.model.Trip
@@ -66,6 +67,11 @@ class TripRepository(context: Context) {
 
   suspend fun setAmapWebKey(key: String) {
     _settings.value = _settings.value.copy(amapWebKey = key.trim())
+    persist()
+  }
+
+  suspend fun setPreferredMapApp(app: PreferredMapApp) {
+    _settings.value = _settings.value.copy(preferredMapApp = app)
     persist()
   }
 
@@ -141,6 +147,7 @@ class TripRepository(context: Context) {
     reflection: String,
     highlights: String,
     rating: Int,
+    photoPaths: List<String>? = null,
   ) {
     updateTrip(tripId) { trip ->
       trip.copy(
@@ -148,6 +155,7 @@ class TripRepository(context: Context) {
         reflection = reflection.trim(),
         highlights = highlights.trim(),
         rating = rating.coerceIn(1, 5),
+        photoPaths = photoPaths ?: trip.photoPaths,
       )
     }
   }
@@ -199,11 +207,74 @@ class TripRepository(context: Context) {
     }
   }
 
-  suspend fun deleteStop(tripId: String, dayId: String, stopId: String) {
+  suspend fun deleteStop(tripId: String, dayId: String, stopId: String): Pair<TripStop, Int>? {
+    var removed: Pair<TripStop, Int>? = null
     updateTrip(tripId) { trip ->
       trip.copy(
         days = trip.days.map { day ->
-          if (day.id == dayId) day.copy(stops = day.stops.filterNot { it.id == stopId }) else day
+          if (day.id != dayId) {
+            day
+          } else {
+            val idx = day.stops.indexOfFirst { it.id == stopId }
+            if (idx >= 0) {
+              removed = day.stops[idx] to idx
+            }
+            day.copy(stops = day.stops.filterNot { it.id == stopId })
+          }
+        },
+      )
+    }
+    return removed
+  }
+
+  suspend fun restoreStopAt(tripId: String, dayId: String, stop: TripStop, index: Int) {
+    updateTrip(tripId) { trip ->
+      trip.copy(
+        days = trip.days.map { day ->
+          if (day.id != dayId) {
+            day
+          } else {
+            val list = day.stops.toMutableList()
+            val safeIdx = index.coerceIn(0, list.size)
+            list.add(safeIdx, stop)
+            day.copy(stops = list)
+          }
+        },
+      )
+    }
+  }
+
+  suspend fun moveStopToDay(
+    tripId: String,
+    fromDayId: String,
+    toDayId: String,
+    stopId: String,
+  ): Boolean {
+    if (fromDayId == toDayId) return false
+    var moved = false
+    updateTrip(tripId) { trip ->
+      val sourceDay = trip.days.find { it.id == fromDayId } ?: return@updateTrip trip
+      val targetStop = sourceDay.stops.find { it.id == stopId } ?: return@updateTrip trip
+      moved = true
+      trip.copy(
+        days = trip.days.map { day ->
+          when (day.id) {
+            fromDayId -> day.copy(stops = day.stops.filterNot { it.id == stopId })
+            toDayId -> day.copy(stops = day.stops + targetStop)
+            else -> day
+          }
+        },
+      )
+    }
+    return moved
+  }
+
+  suspend fun sortDayStopsByTime(tripId: String, dayId: String) {
+    updateTrip(tripId) { trip ->
+      trip.copy(
+        days = trip.days.map { day ->
+          if (day.id != dayId) day
+          else day.copy(stops = day.stops.sortedBy { it.sortableMinutes() })
         },
       )
     }
@@ -338,7 +409,7 @@ class TripRepository(context: Context) {
 
   private suspend fun persist() {
     val snapshot = WindTripStorage(
-      version = 2,
+      version = 3,
       trips = _trips.value,
       settings = _settings.value,
     )

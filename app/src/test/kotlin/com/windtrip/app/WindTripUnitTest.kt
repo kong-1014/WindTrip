@@ -6,7 +6,9 @@ import com.windtrip.app.model.DateUtils
 import com.windtrip.app.model.StopCategory
 import com.windtrip.app.model.TransportMode
 import com.windtrip.app.model.TripStop
+import com.windtrip.app.model.TripTimePhase
 import com.windtrip.app.navigation.MapNavigationHelper
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -79,6 +81,32 @@ class WindTripUnitTest {
     assertEquals(parsed.days.size, decoded.days.size)
     assertEquals(parsed.reflection, decoded.reflection)
     assertTrue(decoded.isCompleted)
+  }
+
+  @Test
+  fun tripTimelineStatus_computesUpcomingOngoingAndEnded() {
+    val today = LocalDate.of(2027, 5, 2)
+    val upcoming = DateUtils.computeTripStatus("2027-05-07", 3, today)
+    assertEquals(TripTimePhase.UPCOMING, upcoming.phase)
+    assertEquals("还有 5 天出发", upcoming.badgeText)
+
+    val ongoing = DateUtils.computeTripStatus("2027-05-01", 3, today)
+    assertEquals(TripTimePhase.ONGOING, ongoing.phase)
+    assertEquals("旅途中 · Day 2", ongoing.badgeText)
+
+    val ended = DateUtils.computeTripStatus("2027-04-25", 3, today)
+    assertEquals(TripTimePhase.ENDED, ended.phase)
+  }
+
+  @Test
+  fun stopSortableMinutes_ordersChronologically() {
+    val stops = listOf(
+      TripStop(name = "晚餐", time = "19:30"),
+      TripStop(name = "全天", time = "全天"),
+      TripStop(name = "早茶", time = "08:30"),
+      TripStop(name = "午后", time = "14:00"),
+    ).sortedBy { it.sortableMinutes() }
+    assertEquals(listOf("早茶", "午后", "晚餐", "全天"), stops.map { it.name })
   }
 
   @Test

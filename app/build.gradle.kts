@@ -11,13 +11,15 @@ android {
     applicationId = "com.windtrip.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 4
-    versionName = "2.0.2"
+    versionCode = 7
+    versionName = "2.1.2"
   }
 
   buildTypes {
     release {
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
+      signingConfig = signingConfigs.getByName("debug")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }

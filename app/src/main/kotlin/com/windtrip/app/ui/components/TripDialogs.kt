@@ -75,6 +75,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.windtrip.app.model.DateUtils
+import com.windtrip.app.model.PreferredMapApp
 import com.windtrip.app.model.StopCategory
 import com.windtrip.app.model.TransportMode
 import com.windtrip.app.model.Trip
@@ -854,6 +855,8 @@ fun TransportQuickEditDialog(
 fun MapNavigationSheet(
   stop: TripStop,
   tripDestination: String,
+  preferredMapApp: PreferredMapApp,
+  onSelectPreferredMap: (PreferredMapApp) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -1012,6 +1015,31 @@ fun MapNavigationSheet(
           onDismiss()
         },
       )
+
+      // 快捷设为默认地图（以后轻点直接 1 秒跳转，长按可再打开此弹窗）
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text("默认：", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
+        PreferredMapApp.entries.forEach { opt ->
+          val active = opt == preferredMapApp
+          Surface(
+            onClick = { onSelectPreferredMap(opt) },
+            shape = RoundedCornerShape(999.dp),
+            color = if (active) tokens.primarySoft else tokens.surfaceSoft,
+            border = BorderStroke(1.dp, if (active) tokens.primary else tokens.border),
+          ) {
+            Text(
+              text = opt.label,
+              style = MaterialTheme.typography.labelSmall,
+              color = if (active) tokens.primaryDark else tokens.textSecondary,
+              modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            )
+          }
+        }
+      }
 
       HorizontalDivider(color = tokens.border)
 
@@ -1277,4 +1305,72 @@ fun HotelsOverviewSheet(
       }
     }
   }
+}
+
+/**
+ * 跨天一键移动站点对话框（临时改计划救星）
+ */
+@Composable
+fun MoveStopToDayDialog(
+  stop: TripStop,
+  trip: Trip,
+  currentDayId: String,
+  onSelectTargetDay: (targetDayId: String, targetDayIndex: Int) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val tokens = WindColors
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = tokens.surfaceSolid,
+    shape = RoundedCornerShape(24.dp),
+    title = { Text("将「${stop.name}」移至哪一天？", style = MaterialTheme.typography.titleMedium, color = tokens.textPrimary) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        trip.days.forEachIndexed { idx, day ->
+          val isCurrent = day.id == currentDayId
+          Surface(
+            onClick = {
+              if (!isCurrent) {
+                onSelectTargetDay(day.id, idx)
+                onDismiss()
+              }
+            },
+            shape = RoundedCornerShape(14.dp),
+            color = if (isCurrent) tokens.surfaceSoft else tokens.primaryTint,
+            border = BorderStroke(1.dp, if (isCurrent) tokens.border else tokens.primary.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Column {
+                Text(
+                  text = "Day ${idx + 1} · ${DateUtils.formatDayFullDate(trip.startDateIso, idx)}",
+                  style = MaterialTheme.typography.titleSmall,
+                  color = if (isCurrent) tokens.textMuted else tokens.textPrimary,
+                )
+                Text(
+                  text = day.title.ifEmpty { "已有 ${day.stops.size} 个行程点" },
+                  style = MaterialTheme.typography.labelSmall,
+                  color = tokens.textSecondary,
+                )
+              }
+              Text(
+                text = if (isCurrent) "当前天" else "移到这里 →",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isCurrent) tokens.textMuted else tokens.primary,
+              )
+            }
+          }
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = onDismiss) { Text("取消", color = tokens.textSecondary) }
+    },
+  )
 }
